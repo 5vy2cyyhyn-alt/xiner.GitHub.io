@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订单整理打印工具</title>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fa;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        .input-section {
+            margin-bottom: 20px;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+            font-size: 14px;
+        }
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 10px 15px;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        button.parse {
+            background-color: #3498db;
+        }
+        button.parse:hover {
+            background-color: #2980b9;
+        }
+        button.clear {
+            background-color: #e74c3c;
+        }
+        button.clear:hover {
+            background-color: #c0392b;
+        }
+        button.export {
+            background-color: #27ae60;
+        }
+        button.export:hover {
+            background-color: #219653;
+        }
+        button.print {
+            background-color: #9b59b6;
+        }
+        button.print:hover {
+            background-color: #8e44ad;
+        }
+        .result-section {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+            position: sticky;
+            top: 0;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        tr:hover {
+            background-color: #f1f1f1;
+        }
+        .customer-cell {
+            background-color: #e8f4fc !important;
+            font-weight: bold;
+        }
+        .editable {
+            outline: 2px solid transparent;
+            transition: outline-color 0.3s, background-color 0.3s;
+        }
+        .editable:focus {
+            outline: 2px solid #3498db;
+            background-color: #f0f8ff;
+        }
+        .instructions {
+            background-color: #fff8e1;
+            padding: 15px;
+            border-left: 4px solid #ffc107;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        .empty-message {
+            text-align: center;
+            color: #7f8c8d;
+            padding: 20px;
+            font-style: italic;
+        }
+        .edit-notice {
+            background-color: #e8f5e9;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+            font-size: 14px;
+            color: #2e7d32;
+            border-left: 4px solid #4caf50;
+        }
+        .example-section {
+            background-color: #e8f4fc;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+            border-left: 4px solid #3498db;
+        }
+        .example-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+        .example-content {
+            font-family: monospace;
+            white-space: pre-wrap;
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        @media print {
+            .no-print {
+                display: none;
+            }
+            body {
+                background: white;
+                padding: 0;
+            }
+            .container {
+                box-shadow: none;
+                padding: 0;
+            }
+            table {
+                font-size: 12px;
+            }
+            th, td {
+                padding: 6px;
+            }
+            .editable {
+                outline: none !important;
+                background-color: transparent !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>订单整理打印工具</h1>
+        
+        <div class="instructions">
+            <p><strong>使用说明：</strong> 粘贴群消息中的订单内容，系统将自动解析客户名称和订单项目。</p>
+            <p>日期时间行（如：杜慧明 9-11 08:56:43）会被自动忽略，客户名称行（如：首地-西苑医院）会被识别为新的客户。</p>
+            <p><strong>特殊格式处理：</strong> 对于"中农食讯"等特殊格式，系统会自动识别客户名称并提取产品信息。</p>
+            <p><strong>改进的客户识别：</strong> 现在可以识别如"天坛的肋软骨不够的话保50公斤吧！"中的"天坛"作为客户名称。</p>
+            <p><strong>新增功能：</strong> 现在可以识别包含"订单"字样的行作为客户名称（如：鲜到家 - GD党校清河服务中心本部9.10送货订单）。</p>
+            <p><strong>编辑功能：</strong> 解析后的客户名称和产品内容都可以直接点击编辑，修改后的内容会反映在导出和打印中。</p>
+            <p><strong>增强解析：</strong> 现在可以识别中文数量描述（如"三公斤"、"五斤"等）。</p>
+            <p><strong>新增过滤：</strong> 自动忽略"亚麻籽"、"普通品"等单独成行的关键词。</p>
+        </div>
+
+        <div class="input-section">
+            <textarea id="orderInput" placeholder="请粘贴订单消息内容..."></textarea>
+            <div class="buttons">
+                <button id="parseBtn" class="parse">解析订单</button>
+                <button id="clearInputBtn" class="clear no-print">清除输入</button>
+                <button id="clearTableBtn" class="clear no-print">清除表格</button>
+                <button id="exportBtn" class="export no-print">导出Excel</button>
+                <button id="printBtn" class="print no-print">打印订单</button>
+            </div>
+        </div>
+
+        <div class="example-section no-print">
+            <div class="example-title">示例格式（可直接复制测试）：</div>
+            <div class="example-content">杜慧明 9-11 08:56:43
+天坛的肋软骨不够的话保50公斤吧！
+
+亚麻籽
+亚麻籽鲜肋排3公斤
+普通品
+颈骨头5公斤
+鲜前蹄4个
+
+"中农食讯
+ 130700017893
+ 中粮鲜3：7肉馅4kg( )
+ JW中垦优选平谷仓
+送至（ 中垦平谷仓02）
+"
+</div>
+        </div>
+
+        <div class="edit-notice no-print">
+            <strong>编辑提示：</strong> 解析后的客户名称和产品内容都可以直接点击进行编辑，修改后的内容会保存并在导出/打印时使用。
+        </div>
+
+        <div class="result-section">
+            <table id="orderTable">
+                <thead>
+                    <tr>
+                        <th width="20%">客户名称</th>
+                        <th width="70%">订单内容</th>
+                        <th width="10%">是否完成</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan="3" class="empty-message">暂无数据，请先解析订单</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 配置项 - 可以轻松修改这些配置来调整解析行为
+            const config = {
+                // 中文数字到阿拉伯数字的映射
+                chineseNumbers: {
+                    '一': 1, '二': 2, '三': 3, '四': 4, '五': 5,
+                    '六': 6, '七': 7, '八': 8, '九': 9, '十': 10,
+                    '两': 2, '零': 0, '半': 0.5
+                },
+                
+                // 需要忽略的单独关键词
+                ignoreKeywords: ['亚麻籽','普通', '普通品'],
+                
+                // 客户名称关键词
+                customerKeywords: ['订单', '首地','加货', '西苑', '天坛', 'GD党校', '广水', '福源超市'],
+                
+                // 产品关键词
+                productKeywords: [
+                    '前尖', '肉丁', '肉馅', '肉丝', '肉片', '块', '猪蹄', '软骨', 
+                    '保\\d+', '里脊', '骨', '肝', '排', '蹄', '腿', '五花', '号肉', 
+                    '梅条', '梅花肉', '脊骨', '棒骨','一号','二号','三号','四号','肋排','五花', '软骨','肘','碎肉','碎膘', '肠'
+                ],
+                
+                // 特殊格式标识
+                specialFormats: ['中农食讯']
+            };
+            
+            // DOM元素引用
+            const elements = {
+                orderInput: document.getElementById('orderInput'),
+                parseBtn: document.getElementById('parseBtn'),
+                clearInputBtn: document.getElementById('clearInputBtn'),
+                clearTableBtn: document.getElementById('clearTableBtn'),
+                exportBtn: document.getElementById('exportBtn'),
+                printBtn: document.getElementById('printBtn'),
+                orderTable: document.getElementById('orderTable').getElementsByTagName('tbody')[0]
+            };
+            
+            // 初始化事件监听
+            function initEventListeners() {
+                elements.parseBtn.addEventListener('click', parseOrder);
+                elements.clearInputBtn.addEventListener('click', clearInput);
+                elements.clearTableBtn.addEventListener('click', clearTable);
+                elements.exportBtn.addEventListener('click', exportToExcel);
+                elements.printBtn.addEventListener('click', printOrder);
+            }
+            
+            // 解析订单主函数
+            function parseOrder() {
+                const text = elements.orderInput.value.trim();
+                if (!text) {
+                    alert('请输入订单内容');
+                    return;
+                }
+                
+                const lines = text.split('\n');
+                let currentCustomer = '';
+                
+                // 清除现有表格内容
+                elements.orderTable.innerHTML = '';
+                
+                for (let i = 0; i < lines.length; i++) {
+                    let line = lines[i].trim();
+                    
+                    // 跳过空行和日期时间行
+                    if (!line || isDateTimeLine(line)) continue;
+                    
+                    // 跳过需要忽略的单独关键词行
+                    if (isIgnoredKeyword(line)) continue;
+                    
+                    // 处理特殊格式（如中农食讯）
+                    if (line.startsWith('"') && hasSpecialFormat(line, text)) {
+                        const specialResult = extractSpecialCustomer(lines, i);
+                        if (specialResult) {
+                            currentCustomer = specialResult.customer;
+                            addProductRow(currentCustomer, specialResult.product);
+                            i = specialResult.newIndex; // 跳过已处理的行
+                            continue;
+                        }
+                    }
+                    
+                    // 检测是否为客户名称行
+                    if (isCustomerLine(line)) {
+                        // 检查是否是"天坛的肋软骨不够的话保50公斤吧！"这种格式
+                        if (hasCustomerAndProductInSameLine(line)) {
+                            const customer = extractCustomerName(line);
+                            const product = extractProductInfo(line);
+                            if (customer && product) {
+                                addProductRow(customer, product);
+                            }
+                        } else if (line.includes('订单')) {
+                            // 处理包含"订单"字样的行作为客户名称
+                            currentCustomer = line.replace(/送货订单.*/, '').trim();
+                        } else {
+                            currentCustomer = line;
+                        }
+                    } else if (currentCustomer && (hasQuantityUnit(line) || isProductLine(line) || line.includes('送货订单'))) {
+                        // 为每个产品创建一行（客户+产品）
+                        addProductRow(currentCustomer, convertChineseNumbers(line));
+                    } else if (!currentCustomer && (hasQuantityUnit(line) || isProductLine(line))) {
+                        // 没有客户名称但有产品信息，尝试提取客户名称
+                        const customer = extractCustomerName(line);
+                        if (customer) {
+                            addProductRow(customer, convertChineseNumbers(line.replace(customer, '').trim()));
+                        } else {
+                            addProductRow("未识别到客户", convertChineseNumbers(line));
+                        }
+                    } else if (currentCustomer && line) {
+                        // 处理可能是中文数量描述的产品行
+                        const convertedLine = convertChineseNumbers(line);
+                        if (hasQuantityUnit(convertedLine)) {
+                            addProductRow(currentCustomer, convertedLine);
+                        } else {
+                            // 如果不是产品行，可能是客户名称的延续
+                            currentCustomer += ' ' + line;
+                        }
+                    }
+                }
+                
+                // 如果没有解析出任何数据，显示提示信息
+                if (elements.orderTable.rows.length === 0) {
+                    elements.orderTable.innerHTML = '<tr><td colspan="3" class="empty-message">未解析到有效订单数据</td></tr>';
+                }
+            }
+            
+            // 辅助函数：判断是否为日期时间行
+            function isDateTimeLine(line) {
+                return /^[^\d]*\d{1,2}-\d{1,2} \d{1,2}:\d{2}:\d{2}/.test(line) || 
+                       /^[^\d]*\d{1,2}月\d{1,2}日? \d{1,2}:\d{2}/.test(line);
+            }
+            
+            // 辅助函数：判断是否包含数量单位
+            function hasQuantityUnit(line) {
+                return /(\d+(\.\d+)?)\s*(公斤|kg|KG|g|G|斤|个|克|包|袋|箱|件|盒|桶|套|卷|条|块|大块|根)/i.test(line) ||
+                       /[零一二三四五六七八九十两半]{1,3}\s*(公斤|kg|KG|g|G|斤|个|克|包|袋|箱|件|盒|桶|套|卷|条|块|大块|根)/.test(line);
+            }
+            
+            // 辅助函数：判断是否为产品行
+            function isProductLine(line) {
+                const productPattern = new RegExp(config.productKeywords.join('|'), 'i');
+                return productPattern.test(line);
+            }
+            
+            // 辅助函数：判断是否为客户行
+            function isCustomerLine(line) {
+                // 包含"订单"字样的行，或者没有数量单位且不是产品行
+                return (line.includes('订单') && !hasQuantityUnit(line)) || 
+                       (!hasQuantityUnit(line) && !isProductLine(line) && !line.includes('送货订单'));
+            }
+            
+            // 辅助函数：判断是否为需要忽略的关键词行
+            function isIgnoredKeyword(line) {
+                // 检查是否只包含关键词且没有其他内容
+                return config.ignoreKeywords.some(keyword => 
+                    line.trim() === keyword || 
+                    line.trim().startsWith(keyword + ' ') || 
+                    line.trim().endsWith(' ' + keyword)
+                );
+            }
+            
+            // 辅助函数：判断是否包含特殊格式
+            function hasSpecialFormat(line, text) {
+                return config.specialFormats.some(format => text.includes(format));
+            }
+            
+            // 辅助函数：判断一行中是否同时包含客户和产品信息
+            function hasCustomerAndProductInSameLine(line) {
+                return (line.includes('天坛') || line.includes('保')) && (line.includes('公斤') || hasQuantityUnit(line));
+            }
+            
+            // 辅助函数：从行中提取客户名称
+            function extractCustomerName(line) {
+                // 尝试提取客户名称
+                for (const keyword of config.customerKeywords) {
+                    if (line.includes(keyword)) {
+                        if (keyword === '订单') {
+                            return line.replace(/送货订单.*/, '').trim();
+                        }
+                        return keyword;
+                    }
+                }
+                
+                return null;
+            }
+            
+            // 辅助函数：从行中提取产品信息
+            function extractProductInfo(line) {
+                // 尝试提取"保XX公斤"这样的信息
+                const keepPattern = /保\s*(\d+|[零一二三四五六七八九十两半]{1,3})\s*(公斤|kg|千克)/i;
+                const match = line.match(keepPattern);
+                if (match) {
+                    return `保${match[1]}${match[2]}`;
+                }
+                
+                return line;
+            }
+            
+            // 辅助函数：提取特殊格式的客户信息（如中农食讯）
+            function extractSpecialCustomer(lines, startIndex) {
+                let customer = '';
+                let product = '';
+                let newIndex = startIndex;
+                
+                // 查找客户名称（通常是第一行或第二行）
+                for (let i = startIndex; i < lines.length; i++) {
+                    const line = lines[i].trim().replace(/"/g, '');
+                    
+                    // 检查是否是特殊格式
+                    for (const format of config.specialFormats) {
+                        if (line.includes(format)) {
+                            customer = format;
+                            break;
+                        }
+                    }
+                    
+                    // 查找产品信息
+                    const productPattern = new RegExp(config.productKeywords.join('|'), 'i');
+                    if (productPattern.test(line)) {
+                        product = line;
+                    }
+                    
+                    // 如果遇到空行或下一个订单开始，停止处理
+                    if (i > startIndex && (line === '' || line.startsWith('"')) && product) {
+                        newIndex = i - 1;
+                        break;
+                    }
+                    
+                    // 防止无限循环
+                    if (i - startIndex > 10) {
+                        break;
+                    }
+                }
+                
+                if (customer && product) {
+                    return { customer, product, newIndex };
+                }
+                
+                return null;
+            }
+            
+            // 辅助函数：将中文数字转换为阿拉伯数字
+            function convertChineseNumbers(line) {
+                // 匹配中文数字+单位模式
+                const pattern = /([零一二三四五六七八九十两半]{1,3})\s*(公斤|kg|KG|斤|个|克|包|袋|箱|件|盒|桶|套|卷|条|块|大块|根)/g;
+                
+                return line.replace(pattern, function(match, chineseNum, unit) {
+                    let result = 0;
+                    
+                    // 处理"半"的情况
+                    if (chineseNum === '半') {
+                        return `0.5${unit}`;
+                    }
+                    
+                    // 处理"十"开头的情况
+                    if (chineseNum.startsWith('十')) {
+                        result = 10;
+                        chineseNum = chineseNum.substring(1);
+                    }
+                    
+                    // 处理"十"结尾的情况
+                    if (chineseNum.endsWith('十')) {
+                        result += config.chineseNumbers[chineseNum[0]] * 10;
+                        return `${result}${unit}`;
+                    }
+                    
+                    // 处理普通数字
+                    for (let char of chineseNum) {
+                        if (config.chineseNumbers[char] !== undefined) {
+                            result += config.chineseNumbers[char];
+                        }
+                    }
+                    
+                    return `${result}${unit}`;
+                });
+            }
+            
+            // 添加产品行（每行包含客户和产品信息，都可编辑）
+            function addProductRow(customer, product) {
+                const row = elements.orderTable.insertRow();
+                row.innerHTML = `
+                    <td contenteditable="true" class="editable customer-cell">${customer}</td>
+                    <td contenteditable="true" class="editable">${product}</td>
+                    <td></td>
+                `;
+            }
+            
+            // 清除输入内容
+            function clearInput() {
+                elements.orderInput.value = '';
+                elements.orderInput.focus();
+            }
+            
+            // 清除表格内容
+            function clearTable() {
+                elements.orderTable.innerHTML = '<tr><td colspan="3" class="empty-message">暂无数据，请先解析订单</td></tr>';
+            }
+            
+            // 导出Excel（包含编辑后的内容）
+            function exportToExcel() {
+                if (elements.orderTable.rows.length === 0 || elements.orderTable.rows[0].cells[0].colSpan === 3) {
+                    alert('没有可导出的数据');
+                    return;
+                }
+                
+                const data = [['客户名称', '订单内容', '是否完成']];
+                const rows = elements.orderTable.querySelectorAll('tr');
+                
+                // 添加数据行（包含编辑后的内容）
+                rows.forEach(row => {
+                    if (row.cells.length === 3) { // 确保是数据行而不是提示行
+                        const customer = row.cells[0].textContent;
+                        const product = row.cells[1].textContent;
+                        data.push([customer, product, '']);
+                    }
+                });
+                
+                // 创建工作簿
+                const ws = XLSX.utils.aoa_to_sheet(data);
+                
+                // 设置单元格边框样式
+                const range = XLSX.utils.decode_range(ws['!ref']);
+                for(let R = range.s.r; R <= range.e.r; ++R) {
+                    for(let C = range.s.c; C <= range.e.c; ++C) {
+                        const cell_address = {c:C, r:R};
+                        const cell_ref = XLSX.utils.encode_cell(cell_address);
+                        
+                        if(!ws[cell_ref]) continue;
+                        
+                        // 添加边框样式
+                        ws[cell_ref].s = {
+                            border: {
+                                top: {style: "thin", color: {rgb: "000000"}},
+                                bottom: {style: "thin", color: {rgb: "000000"}},
+                                left: {style: "thin", color: {rgb: "000000"}},
+                                right: {style: "thin", color: {rgb: "000000"}}
+                            }
+                        };
+                        
+                        // 设置标题行样式
+                        if(R === 0) {
+                            ws[cell_ref].s = {
+                                ...ws[cell_ref].s,
+                                font: {bold: true, sz: 12},
+                                fill: {fgColor: {rgb: "F2F2F2"}}
+                            };
+                        }
+                    }
+                }
+                
+                // 设置列宽
+                const colWidths = [20, 65, 15];
+                ws['!cols'] = colWidths.map(width => ({width}));
+                
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "订单");
+                
+                // 导出文件
+                XLSX.writeFile(wb, "订单汇总.xlsx");
+            }
+            
+            // 打印（包含编辑后的内容）
+            function printOrder() {
+                if (elements.orderTable.rows.length === 0 || elements.orderTable.rows[0].cells[0].colSpan === 3) {
+                    alert('没有可打印的数据');
+                    return;
+                }
+                window.print();
+            }
+            
+            // 初始化应用
+            initEventListeners();
+        });
+    </script>
+</body>
+</html>

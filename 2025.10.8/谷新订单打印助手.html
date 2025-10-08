@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>谷新订单打印助手</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .input-area,
+        .output-area {
+            margin-bottom: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            resize: vertical;
+            font-size: 14px;
+        }
+
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            margin: 5px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        button.secondary {
+            background-color: #2196F3;
+        }
+
+        button.secondary:hover {
+            background-color: #0b7dda;
+        }
+
+        button.danger {
+            background-color: #f44336;
+        }
+
+        button.danger:hover {
+            background-color: #d32f2f;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f2f2f2;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        .controls {
+            margin: 15px 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .print-settings {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+        }
+
+        .print-settings label {
+            margin-right: 15px;
+        }
+
+        select,
+        input[type="number"],
+        input[type="text"] {
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+
+        .customer-block {
+            background-color: #e9f7ef;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .customer-name {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>谷新订单打印助手</h1>
+
+        <div class="input-area">
+            <h3>粘贴消息：</h3>
+            <textarea id="messageInput" placeholder="请将消息粘贴到这里，例如：
+六合	猪鲜带皮去脊背五花	10kg	备注1
+三联	牛肉	5kg	备注2"></textarea>
+            <div class="controls">
+                <button id="parseBtn">解析消息</button>
+                <button id="clearBtn" class="danger">清空</button>
+            </div>
+        </div>
+
+        <div class="output-area">
+            <h3>解析结果：</h3>
+            <div id="outputTableContainer">
+                <table id="outputTable">
+                    <thead>
+                        <tr>
+                            <th>客户名称</th>
+                            <th>产品名称</th>
+                            <th>重量</th>
+                            <th>备注</th>
+                            <th>打印数量</th>
+                            <th>序号</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                    </tbody>
+                </table>
+            </div>
+            <div class="controls">
+                <button id="exportExcelBtn" class="secondary">导出 Excel</button>
+                <button id="copyTableBtn" class="secondary">复制表格</button>
+                <button id="addRowBtn" class="secondary">添加行</button>
+            </div>
+        </div>
+
+        <div class="print-settings">
+            <h3>打印设置：</h3>
+            <div>
+                <label>纸张尺寸：
+                    <input type="text" id="paperSize" placeholder="例如：60x40mm" value="60x40mm">
+                </label>
+                <label>打印模板：
+                    <select id="printTemplate">
+                        <option value="template1">模板 1 (简洁)</option>
+                        <option value="template2">模板 2 (详细)</option>
+                        <option value="custom" selected>自定义模板</option>
+                    </select>
+                </label>
+                <textarea id="customTemplate" placeholder="请输入自定义打印模板，使用 {customer} 表示客户名称，{product} 表示产品名称，{weight} 表示重量，{serial} 表示序号，{remark} 表示备注">
+<div class="label">
+  <div class="customer" style="font-size:22px; text-align: center; word-wrap: break-word;">{customer}</div>
+  <div class="product" style="font-size:20px; text-align: center; word-wrap: break-word;">{product}</div>
+  <div class="weight" style="font-size:18px; font-weight: bold; text-align: center; word-wrap: break-word;">{weight}</div>
+  <div class="serial" style="font-size:10px; text-align: center; word-wrap: break-word;">{serial}</div>
+  <div class="remark" style="font-size:14px; font-weight: bold; text-align: center; word-wrap: break-word;">{remark}</div>
+</div>
+</textarea>
+                <div id="fontSizeSettings">
+                    <label>客户名称字体大小 (px)：
+                        <input type="number" id="customerFontSize" value="22">
+                    </label>
+                    <label>产品名称字体大小 (px)：
+                        <input type="number" id="productFontSize" value="20">
+                    </label>
+                    <label>重量字体大小 (px)：
+                        <input type="number" id="weightFontSize" value="18">
+                    </label>
+                    <label>序号显示字体大小 (px)：
+                        <input type="number" id="serialFontSize" value="10">
+                    </label>
+                    <label>备注字体大小 (px)：
+                        <input type="number" id="remarkFontSize" value="14">
+                    </label>
+                </div>
+                <button id="printBtn">打印</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const messageInput = document.getElementById('messageInput');
+            const parseBtn = document.getElementById('parseBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const exportExcelBtn = document.getElementById('exportExcelBtn');
+            const copyTableBtn = document.getElementById('copyTableBtn');
+            const addRowBtn = document.getElementById('addRowBtn');
+            const printBtn = document.getElementById('printBtn');
+            const tableBody = document.getElementById('tableBody');
+            const printTemplateSelect = document.getElementById('printTemplate');
+            const customTemplateTextarea = document.getElementById('customTemplate');
+            const fontSizeSettings = document.getElementById('fontSizeSettings');
+            const customerFontSizeInput = document.getElementById('customerFontSize');
+            const productFontSizeInput = document.getElementById('productFontSize');
+            const weightFontSizeInput = document.getElementById('weightFontSize');
+            const serialFontSizeInput = document.getElementById('serialFontSize');
+            const remarkFontSizeInput = document.getElementById('remarkFontSize');
+
+            let tableData = [];
+
+            printTemplateSelect.addEventListener('change', function () {
+                if (this.value === 'custom') {
+                    customTemplateTextarea.style.display = 'block';
+                    fontSizeSettings.style.display = 'block';
+                } else {
+                    customTemplateTextarea.style.display = 'none';
+                    fontSizeSettings.style.display = 'none';
+                }
+            });
+
+            // 触发一次 change 事件，确保初始状态正确
+            printTemplateSelect.dispatchEvent(new Event('change'));
+
+            // 解析消息
+            parseBtn.addEventListener('click', function () {
+                const text = messageInput.value.trim();
+                if (!text) {
+                    alert('请输入消息');
+                    return;
+                }
+
+                tableData = parseMessages(text);
+                renderTable(tableData);
+            });
+
+            // 清空输入
+            clearBtn.addEventListener('click', function () {
+                messageInput.value = '';
+                tableBody.innerHTML = '';
+                tableData = [];
+            });
+
+            // 导出 Excel
+            exportExcelBtn.addEventListener('click', function () {
+                if (tableData.length === 0) {
+                    alert('没有可导出的数据');
+                    return;
+                }
+
+                // 创建工作簿
+                const wb = XLSX.utils.book_new();
+
+                // 准备数据
+                const wsData = [
+                    ['客户名称', '产品名称', '重量', '备注', '打印数量', '序号'],
+                    ...tableData.map(item => [item.customer, item.product, item.weight, item.remark || '', item.quantity || '', item.serial || ''])
+                ];
+
+                const ws = XLSX.utils.aoa_to_sheet(wsData);
+                XLSX.utils.book_append_sheet(wb, ws, '订单数据');
+
+                // 导出 Excel 文件
+                XLSX.writeFile(wb, '客户订单.xlsx');
+            });
+
+            // 复制表格
+            copyTableBtn.addEventListener('click', function () {
+                if (tableData.length === 0) {
+                    alert('没有可复制的数据');
+                    return;
+                }
+
+                let textToCopy = '客户名称\t产品名称\t重量\t备注\t打印数量\t序号\n';
+
+                tableData.forEach(item => {
+                    textToCopy += `${item.customer}\t${item.product}\t${item.weight}\t${item.remark || ''}\t${item.quantity || ''}\t${item.serial || ''}\n`;
+                });
+
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    alert('已复制到剪贴板');
+                }).catch(err => {
+                    console.error('复制失败:', err);
+                    // 备用复制方法
+                    const textarea = document.createElement('textarea');
+                    textarea.value = textToCopy;
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textarea);
+                    alert('已复制到剪贴板');
+                });
+            });
+
+            // 添加行
+            addRowBtn.addEventListener('click', function () {
+                tableData.push({
+                    customer: '',
+                    product: '',
+                    weight: '',
+                    remark: '',
+                    quantity: 1,
+                    serial: '1/1'
+                });
+
+                renderTable(tableData);
+
+                // 滚动到最后一行
+                const rows = tableBody.querySelectorAll('tr');
+                if (rows.length > 0) {
+                    rows[rows.length - 1].scrollIntoView({ behavior: 'smooth' });
+                }
+            });
+
+            // 打印功能
+            printBtn.addEventListener('click', function () {
+                if (tableData.length === 0) {
+                    alert('没有可打印的数据');
+                    return;
+                }
+
+                const paperSize = document.getElementById('paperSize').value;
+                const template = printTemplateSelect.value;
+                let templateStr = '';
+
+                if (template === 'custom') {
+                    templateStr = customTemplateTextarea.value;
+                    if (!templateStr) {
+                        alert('请输入自定义打印模板');
+                        return;
+                    }
+                } else if (template === 'template1') {
+                    templateStr = '<div class="label"><div class="customer" style="font-size:22px; text-align: center; word-wrap: break-word;">{customer}</div><div class="product" style="font-size:20px; text-align: center; word-wrap: break-word;">{product}</div><div class="weight" style="font-size:18px; font-weight: bold; text-align: center; word-wrap: break-word;">{weight}</div><div class="serial" style="font-size:10px; text-align: center; word-wrap: break-word;">{serial}</div><div class="remark" style="font-size:14px; font-weight: bold; text-align: center; word-wrap: break-word;">{remark}</div></div>';
+                } else if (template === 'template2') {
+                    templateStr = '<div class="label"><div class="customer" style="font-size:22px; text-align: center; word-wrap: break-word;">{customer}</div><div class="product" style="font-size:20px; text-align: center; word-wrap: break-word;">{product}</div><div class="weight" style="font-size:18px; font-weight: bold; text-align: center; word-wrap: break-word;">{weight}</div><div class="serial" style="font-size:10px; text-align: center; word-wrap: break-word;">{serial}</div><div class="remark" style="font-size:14px; font-weight: bold; text-align: center; word-wrap: break-word;">{remark}</div></div>';
+                }
+
+                if (!paperSize) {
+                    alert('请输入纸张尺寸');
+                    return;
+                }
+
+                const [width, height] = paperSize.replace('mm', '').split('x').map(Number);
+                if (isNaN(width) || isNaN(height)) {
+                    alert('纸张尺寸格式不正确，请输入如 60x40mm 的格式');
+                    return;
+                }
+
+                // 在实际应用中，这里应该调用打印机 API
+                // 这里只是模拟打印
+                let totalPrintCount = 0;
+                tableData.forEach(item => {
+                    const quantity = parseInt(item.quantity) || 1;
+                    totalPrintCount += quantity;
+                });
+                alert(`准备打印 ${totalPrintCount} 条订单数据，纸张尺寸: ${paperSize}，使用模板: ${template}`);
+
+                // 创建一个打印窗口
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write('<html><head><title>打印订单</title>');
+                printWindow.document.write('<style>body{font-family:Arial;margin:0;padding:10px;}');
+                printWindow.document.write(`.label{width:${width}mm;height:${height}mm;`);
+                printWindow.document.write('border:1px dashed #ccc;margin: 0mm 5mm 5mm 5mm;padding:3mm;display:inline-block;vertical-align:top;page-break-inside:avoid;}');
+                printWindow.document.write('.customer{font-weight:bold;margin-bottom:3mm;}');
+                printWindow.document.write('.product{margin:1mm 0;}');
+                printWindow.document.write('</style></head><body>');
+
+                tableData.forEach((item) => {
+                    const quantity = parseInt(item.quantity) || 1;
+                    for (let i = 1; i <= quantity; i++) {
+                        let label = templateStr;
+                        const serial = `${i}/${quantity}`;
+                        
+                        // 获取用户设置的字体大小
+                        let customerFontSize = parseInt(customerFontSizeInput.value) || 22;
+                        let productFontSize = parseInt(productFontSizeInput.value) || 20;
+                        let weightFontSize = parseInt(weightFontSizeInput.value) || 18;
+                        let serialFontSize = parseInt(serialFontSizeInput.value) || 10;
+                        let remarkFontSize = parseInt(remarkFontSizeInput.value) || 14;
+                        
+                        // 创建一个测试元素来检查内容是否适合
+                        const testDiv = document.createElement('div');
+                        testDiv.style.width = `${width}mm`;
+                        testDiv.style.height = `${height}mm`;
+                        testDiv.style.padding = '3mm';
+                        testDiv.style.position = 'absolute';
+                        testDiv.style.left = '-9999px';
+                        testDiv.style.visibility = 'hidden';
+                        
+                        // 填充测试内容
+                        testDiv.innerHTML = label
+                            .replace('{customer}', `<span style="font-size:${customerFontSize}px">${item.customer || '未指定客户'}</span>`)
+                            .replace('{product}', `<span style="font-size:${productFontSize}px">${item.product}</span>`)
+                            .replace('{weight}', `<span style="font-size:${weightFontSize}px">${item.weight}</span>`)
+                            .replace('{serial}', `<span style="font-size:${serialFontSize}px">${serial}</span>`)
+                            .replace('{remark}', `<span style="font-size:${remarkFontSize}px">${item.remark || ''}</span>`);
+                        
+                        document.body.appendChild(testDiv);
+                        
+                        // 检查内容是否超出容器
+                        let needsAdjustment = testDiv.scrollHeight > testDiv.offsetHeight;
+                        let adjustmentCount = 0;
+                        const maxAdjustmentCount = 3; // 最多调整3次
+                        
+                        while (needsAdjustment && adjustmentCount < maxAdjustmentCount) {
+                            // 减小所有字体大小2px
+                            customerFontSize = Math.max(10, customerFontSize - 2);
+                            productFontSize = Math.max(10, productFontSize - 2);
+                            weightFontSize = Math.max(10, weightFontSize - 2);
+                            serialFontSize = Math.max(8, serialFontSize - 2);
+                            remarkFontSize = Math.max(10, remarkFontSize - 2);
+                            
+                            // 更新测试内容
+                            testDiv.innerHTML = label
+                                .replace('{customer}', `<span style="font-size:${customerFontSize}px">${item.customer || '未指定客户'}</span>`)
+                                .replace('{product}', `<span style="font-size:${productFontSize}px">${item.product}</span>`)
+                                .replace('{weight}', `<span style="font-size:${weightFontSize}px">${item.weight}</span>`)
+                                .replace('{serial}', `<span style="font-size:${serialFontSize}px">${serial}</span>`)
+                                .replace('{remark}', `<span style="font-size:${remarkFontSize}px">${item.remark || ''}</span>`);
+                            
+                            // 再次检查
+                            needsAdjustment = testDiv.scrollHeight > testDiv.offsetHeight;
+                            adjustmentCount++;
+                        }
+                        
+                        document.body.removeChild(testDiv);
+                        
+                        // 处理备注信息
+                        let remark = item.remark || '';
+                        if (remark.includes('编号')) {
+                            const parts = remark.split('编号');
+                            const beforeNumber = parts[0];
+                            const afterNumber = parts[1];
+                            remark = `${beforeNumber}编号<span style="font-size:${Math.max(remarkFontSize + 4, 14)}px;">${afterNumber}</span>`;
+                        }
+                        
+                        // 应用最终的字体大小
+                        label = label.replace('{customer}', `<span style="font-size:${customerFontSize}px; text-align: center; word-wrap: break-word;">${item.customer || '未指定客户'}</span>`);
+                        label = label.replace('{product}', `<span style="font-size:${productFontSize}px; text-align: center; word-wrap: break-word;">${item.product}</span>`);
+                        label = label.replace('{weight}', `<span style="font-size:${weightFontSize}px; font-weight: bold; text-align: center; word-wrap: break-word;">${item.weight}</span>`);
+                        label = label.replace('{serial}', `<span style="font-size:${serialFontSize}px; text-align: center; word-wrap: break-word;">${serial}</span>`);
+                        label = label.replace('{remark}', `<span style="font-size:${remarkFontSize}px; font-weight: bold; text-align: center; word-wrap: break-word;">${remark}</span>`);
+
+                        printWindow.document.write(label);
+                    }
+                });
+
+                printWindow.document.write('</body></html>');
+                printWindow.document.close();
+                printWindow.print();
+            });
+
+            // 解析消息的函数
+            function parseMessages(text) {
+                const lines = text.split('\n').filter(line => line.trim() !== '');
+                const result = [];
+
+                lines.forEach(line => {
+                    const parts = line.split('\t').filter(part => part.trim() !== '');
+                    if (parts.length >= 3) {
+                        const customer = parts[0];
+                        const product = parts[1];
+                        const weight = parts[2];
+                        const remark = parts.slice(3).join('\t') || '';
+                        result.push({
+                            customer: customer,
+                            product: product,
+                            weight: weight,
+                            remark: remark,
+                            quantity: 1,
+                            serial: '1/1'
+                        });
+                    }
+                });
+
+                return result;
+            }
+
+            // 渲染表格的函数
+            function renderTable(data) {
+                tableBody.innerHTML = '';
+
+                data.forEach((item, index) => {
+                    const row = document.createElement('tr');
+
+                    const customerCell = document.createElement('td');
+                    const customerInput = document.createElement('input');
+                    customerInput.type = 'text';
+                    customerInput.value = item.customer;
+                    customerInput.addEventListener('input', function () {
+                        item.customer = this.value;
+                    });
+                    customerCell.appendChild(customerInput);
+                    row.appendChild(customerCell);
+
+                    const productCell = document.createElement('td');
+                    const productInput = document.createElement('input');
+                    productInput.type = 'text';
+                    productInput.value = item.product;
+                    productInput.addEventListener('input', function () {
+                        item.product = this.value;
+                    });
+                    productCell.appendChild(productInput);
+                    row.appendChild(productCell);
+
+                    const weightCell = document.createElement('td');
+                    const weightInput = document.createElement('input');
+                    weightInput.type = 'text';
+                    weightInput.value = item.weight;
+                    weightInput.addEventListener('input', function () {
+                        item.weight = this.value;
+                    });
+                    weightCell.appendChild(weightInput);
+                    row.appendChild(weightCell);
+
+                    const remarkCell = document.createElement('td');
+                    const remarkInput = document.createElement('input');
+                    remarkInput.type = 'text';
+                    remarkInput.value = item.remark || '';
+                    remarkInput.addEventListener('input', function () {
+                        item.remark = this.value;
+                    });
+                    remarkCell.appendChild(remarkInput);
+                    row.appendChild(remarkCell);
+
+                    const quantityCell = document.createElement('td');
+                    const quantityInput = document.createElement('input');
+                    quantityInput.type = 'number';
+                    quantityInput.value = item.quantity || 1;
+                    quantityInput.addEventListener('input', function () {
+                        item.quantity = parseInt(this.value) || 1;
+                        item.serial = `1/${item.quantity}`;
+                        renderTable(data);
+                    });
+                    quantityCell.appendChild(quantityInput);
+                    row.appendChild(quantityCell);
+
+                    const serialCell = document.createElement('td');
+                    serialCell.textContent = item.serial;
+                    row.appendChild(serialCell);
+
+                    const actionCell = document.createElement('td');
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.textContent = '删除';
+                    deleteBtn.addEventListener('click', function () {
+                        data.splice(index, 1);
+                        renderTable(data);
+                    });
+                    actionCell.appendChild(deleteBtn);
+                    row.appendChild(actionCell);
+
+                    tableBody.appendChild(row);
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>

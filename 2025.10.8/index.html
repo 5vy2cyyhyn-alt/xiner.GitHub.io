@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>订单工具合集</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Microsoft YaHei', sans-serif;
+    }
+
+    body {
+      background-color: #f5f7fa;
+      color: #333;
+      line-height: 1.6;
+    }
+
+    .header {
+      background-color: #2c3e50;
+      color: white;
+      padding: 15px 0;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .header-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .nav-tabs {
+      display: flex;
+      list-style: none;
+      gap: 5px;
+    }
+
+    .nav-tabs li {
+      margin: 0;
+    }
+
+    .nav-tabs button {
+      background-color: transparent;
+      color: #ecf0f1;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+      font-size: 16px;
+    }
+
+    .nav-tabs button:hover {
+      background-color: #34495e;
+    }
+
+    .nav-tabs button.active {
+      background-color: #3498db;
+      color: white;
+    }
+
+    .tool-container {
+      margin-top: 20px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+    }
+
+    .tool-frame {
+      width: 100%;
+      height: calc(100vh - 100px);
+      border: none;
+    }
+
+    .welcome-message {
+      padding: 40px;
+      text-align: center;
+      color: #7f8c8d;
+    }
+
+    @media (max-width: 768px) {
+      .header-content {
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .nav-tabs {
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .tool-frame {
+        height: calc(100vh - 150px);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="header">
+    <div class="container">
+      <div class="header-content">
+        <div class="logo">订单工具合集</div>
+        <ul class="nav-tabs">
+          <li><button data-tool="welcome" class="active">首页</button></li>
+          <li><button data-tool="order-check">订单核对工具</button></li>
+          <li><button data-tool="guxin">谷新订单打印助手</button></li>
+          <li><button data-tool="wechat">微信群消息打印助手</button></li>
+          <!-- 原有中农/谷新订单按钮 -->
+          <li><button data-tool="zhongnong">中农订单</button></li>
+          <li><button data-tool="guxin-order">谷新订单</button></li>
+          <!-- 新增：中农打印（旧）和中农打印（新）按钮 -->
+          <li><button data-tool="zhongnong-print-old">中农打印（旧）</button></li>
+          <li><button data-tool="zhongnong-print-new">中农打印（新）</button></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="tool-container">
+      <div id="welcome-tool" class="tool-content">
+        <div class="welcome-message">
+          <h2>欢迎使用订单工具合集</h2>
+          <p>请从上方导航栏选择您需要使用的工具</p>
+          <p>本合集包含多个实用工具：</p>
+          <ul style="list-style: none; margin-top: 20px;">
+            <li style="margin-bottom: 10px;">✅ <strong>订单核对工具</strong> - 解析群消息中的订单内容</li>
+            <li style="margin-bottom: 10px;">✅ <strong>谷新订单打印助手</strong> - 处理表格格式订单并打印标签</li>
+            <li style="margin-bottom: 10px;">✅ <strong>微信群消息打印助手</strong> - 解析微信群消息并生成打印标签</li>
+            <li style="margin-bottom: 10px;">✅ <strong>中农订单</strong> - 跳转到中农订单相关页面</li>
+            <li style="margin-bottom: 10px;">✅ <strong>谷新订单</strong> - 跳转到谷新订单相关页面</li>
+            <li style="margin-bottom: 10px;">✅ <strong>中农打印（旧）</strong> - 跳转到中农旧版打印系统</li>
+            <li style="margin-bottom: 10px;">✅ <strong>中农打印（新）</strong> - 跳转到中农新版打印系统</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 原有iframe工具 -->
+      <iframe id="order-check-tool" class="tool-frame" style="display: none;" src="订单核对工具.html"></iframe>
+      <iframe id="guxin-tool" class="tool-frame" style="display: none;" src="谷新订单打印助手.html"></iframe>
+      <iframe id="wechat-tool" class="tool-frame" style="display: none;" src="精加工群消息打印.html"></iframe>
+      
+      <!-- 原有跳转链接 -->
+      <a id="zhongnong-link" href="https://www.kdocs.cn/wo/sl/v12BDeNu" target="_blank" style="display: none;"></a>
+      <a id="guxin-order-link" href="https://www.kdocs.cn/wo/sl/v11BiIEt" target="_blank" style="display: none;"></a>
+      
+      <!-- 新增：中农打印（旧）和中农打印（新）跳转链接 -->
+      <a id="zhongnong-print-old-link" href="http://dy.zgsclt.com/admin.php" target="_blank" style="display: none;"></a>
+      <a id="zhongnong-print-new-link" href="https://cd.sxxd365.com/supplier/index.php" target="_blank" style="display: none;"></a>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const navButtons = document.querySelectorAll('.nav-tabs button');
+      const toolContents = {
+        'welcome': document.getElementById('welcome-tool'),
+        'order-check': document.getElementById('order-check-tool'),
+        'guxin': document.getElementById('guxin-tool'),
+        'wechat': document.getElementById('wechat-tool')
+      };
+
+      // 初始显示欢迎页面
+      showTool('welcome');
+
+      // 为每个导航按钮添加点击事件
+      navButtons.forEach(button => {
+        button.addEventListener('click', function () {
+          const toolId = this.getAttribute('data-tool');
+
+          // 更新按钮激活状态
+          navButtons.forEach(btn => btn.classList.remove('active'));
+          this.classList.add('active');
+
+          // 根据工具ID进行不同操作
+          switch (toolId) {
+            // 原有跳转逻辑
+            case 'zhongnong':
+              document.getElementById('zhongnong-link').click();
+              document.querySelector('button[data-tool="welcome"]').classList.add('active');
+              break;
+            case 'guxin-order':
+              document.getElementById('guxin-order-link').click();
+              document.querySelector('button[data-tool="welcome"]').classList.add('active');
+              break;
+            // 新增：中农打印（旧）跳转逻辑
+            case 'zhongnong-print-old':
+              document.getElementById('zhongnong-print-old-link').click();
+              document.querySelector('button[data-tool="welcome"]').classList.add('active');
+              break;
+            // 新增：中农打印（新）跳转逻辑
+            case 'zhongnong-print-new':
+              document.getElementById('zhongnong-print-new-link').click();
+              document.querySelector('button[data-tool="welcome"]').classList.add('active');
+              break;
+            // 常规工具显示逻辑
+            default:
+              showTool(toolId);
+          }
+        });
+      });
+
+      function showTool(toolId) {
+        // 隐藏所有工具
+        for (const key in toolContents) {
+          if (toolContents[key]) {
+            toolContents[key].style.display = 'none';
+          }
+        }
+
+        // 显示选中的工具
+        if (toolContents[toolId]) {
+          toolContents[toolId].style.display = 'block';
+
+          // 如果是iframe，调整高度
+          if (toolId !== 'welcome') {
+            setTimeout(() => {
+              const iframe = toolContents[toolId];
+              try {
+                iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
+              } catch (e) {
+                console.log('无法访问iframe内容:', e);
+              }
+            }, 500);
+          }
+        }
+      }
+
+      // 监听URL参数，直接打开指定工具
+      const urlParams = new URLSearchParams(window.location.search);
+      const toolParam = urlParams.get('tool');
+      if (toolParam && ['order-check', 'guxin', 'wechat'].includes(toolParam)) {
+        const button = document.querySelector(`button[data-tool="${toolParam}"]`);
+        if (button) {
+          button.click();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
